@@ -1150,3 +1150,12 @@ dialog:has(.commands) h2 {
     bottom: calc(var(--dock) + var(--bottom) + 95px);
   }
 }
+
+#steer button:not(#auto) {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#steer button.steering {
+  background: var(--lime);
+  color: var(--ink);
+}

@@ -46,7 +46,9 @@ export function world() {
     const forward = point(s + 2)
       .sub(point(s - 2))
       .normalize();
-    if (view !== 2) eye.copy(point(s, x, h)).addScaledVector(forward, -away);
+    // Let the rider move a little across the frame when changing line.
+    if (view !== 2)
+      eye.copy(point(s, view === 0 ? x * (portrait ? 0.89 : 0.75) : x, h)).addScaledVector(forward, -away);
     camera.position.copy(eye);
     camera.fov = view === 2 ? 53 : view === 1 ? 65 : portrait ? 56 : 48;
     camera.updateProjectionMatrix();

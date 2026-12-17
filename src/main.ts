@@ -101,6 +101,7 @@ function play(on: boolean) {
     reset();
     return;
   }
+  clearSteering();
   running = on;
   last = performance.now();
   sprint(false);
@@ -124,9 +125,27 @@ function reset() {
   dirty = true;
   update();
 }
-function steer(dir: number) {
-  if (!running) return;
-  if (!race.steer(dir)) toast('No room on that side');
+// Key repeat varies by OS. Use press/release state for both keys and touch.
+const steering = new Map<string, number>();
+function steer(input: string, dir: number) {
+  if (!running || dialog.open) return;
+  if (dir) steering.set(input, dir);
+  else if (!steering.delete(input)) return;
+  const active = [...steering.values()].at(-1) ?? 0;
+  race.steer(active);
+  el('left').classList.toggle('steering', active === -1);
+  el('right').classList.toggle('steering', active === 1);
+}
+function clearSteering() {
+  steering.clear();
+  race.stopSteering();
+  el('left').classList.remove('steering');
+  el('right').classList.remove('steering');
+}
+function toggleLine() {
+  clearSteering();
+  race.auto = !race.auto;
+  dirty = true;
 }
 function camera() {
   view = (view + 1) % 3;
@@ -140,6 +159,7 @@ function changeRate() {
   toast('Simulation speed ' + speeds[rate] + '×');
 }
 function show(title: string, html: string, eyebrow = 'Cap de Formentor') {
+  clearSteering();
   sprint(false);
   el('content').innerHTML = `<div class="eyebrow">${eyebrow}</div><h2>${title}</h2>` + html;
   dialog.showModal();
@@ -148,7 +168,7 @@ function help() {
   const commands = [
     ['Start or resume', 'Space', 'Start ride or Resume ride'],
     ['Adjust power', '↑ ↓', 'Slider or + / −'],
-    ['Steer', '← →', 'Left and right arrows'],
+    ['Steer', '← →', 'Tap or hold the arrows'],
     ['Sprint', 'Space', 'Hold the sprint button'],
     ['Auto positioning', 'F', 'Auto line or Manual'],
     ['Pause', 'P', 'Pause button'],
@@ -169,7 +189,7 @@ function help() {
     `
  <p class="identity"><b>You · #17</b> Look for the yellow jersey and helmet.</p>
  <dl class="commands">${rows}</dl>
- <p><b>Draft</b> shows how much air drag you save behind other riders. Steer into an open gap to take control. Tap <b>Manual</b> to let Auto line find a wheel again.</p>
+ <p><b>Draft</b> shows how much air drag you save behind other riders. Tap an arrow for a small move or hold to steer through the pack. Release to hold your line. Press <b>F</b> or tap <b>Manual</b> to follow a wheel again.</p>
  <p>Riding above <b>285 W</b> drains your reserve. Sprint at up to <b>680 W</b> to attack, then ease below 285 W to recover.</p>
  <footer>Elevation adapted from <a href="https://www.doctorbicycles.com/p/port-de-pollenca-coll-de-la-creueta-bay-views/" target="_blank" rel="noopener">Doctor Bicycles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Scenery and bends are illustrative.</footer>
  <button class="primary" id="ok">Got it</button>`,
@@ -258,11 +278,26 @@ el('go').onclick = () => play(true);
 el('pause').onclick = () => play(false);
 el('rate').onclick = changeRate;
 el('camera').onclick = camera;
-el('left').onclick = () => steer(-1);
-el('right').onclick = () => steer(1);
-el('auto').onclick = () => {
-  race.auto = !race.auto;
-};
+for (const [id, dir] of [
+  ['left', -1],
+  ['right', 1],
+] as const) {
+  const button = el(id);
+  button.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    button.setPointerCapture(e.pointerId);
+    steer(id, dir);
+  };
+  button.onlostpointercapture = button.onpointerup = button.onpointercancel = () => steer(id, 0);
+  button.oncontextmenu = (e) => e.preventDefault();
+  button.onclick = (e) => {
+    if (!e.detail) {
+      steer(id, dir);
+      steer(id, 0);
+    }
+  };
+}
+el('auto').onclick = toggleLine;
 slider.oninput = () => target(+slider.value);
 el('plus').onclick = () => target(race.target + 10);
 el('minus').onclick = () => target(race.target - 10);
@@ -288,12 +323,13 @@ window.onkeydown = (e) => {
   if (key === '?' || key === 'h') help();
   if (key === 'c') camera();
   if (key === 't') changeRate();
-  if (key === 'f') race.auto = !race.auto;
-  if (['a', 'arrowleft'].includes(key)) steer(-1);
-  if (['d', 'arrowright'].includes(key)) steer(1);
+  if (key === 'f') toggleLine();
+  if (['a', 'arrowleft'].includes(key)) steer(key, -1);
+  if (['d', 'arrowright'].includes(key)) steer(key, 1);
 };
 window.onkeyup = (e) => {
   if (e.key === ' ') sprint(false);
+  steer(e.key.toLowerCase(), 0);
 };
 window.onblur = () => {
   sprint(false);
@@ -314,7 +350,7 @@ function start() {
     if (running && !dialog.open) {
       carry += dt * speeds[rate]!;
       while (carry >= 1 / 60 && !race.me.time) {
-        race.step(1 / 60);
+        race.step(1 / 60, speeds[rate]!);
         carry -= 1 / 60;
       }
       dirty = true;

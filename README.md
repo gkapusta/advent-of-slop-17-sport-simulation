@@ -9,7 +9,7 @@ You’re number 17 in yellow. Race 15 other riders up the first climb on Mallorc
 The yellow **YOU #17** marker follows your helmet in the chase and aerial cameras. In handlebar view you see the race through the eyes of rider 17. Select **Controls** or press **?** for the keyboard and touch guide. The race pauses while the guide is open.
 
 - Use the power slider or ↑ and ↓ to set watts. Hold Space or the sprint button for up to 680 W.
-- Follow another wheel to reduce air resistance. Auto line looks for shelter and passing opportunities. Steer with ← and → or tap the arrows. F toggles automatic positioning.
+- Follow another wheel to reduce air resistance. Auto line looks for shelter and passing opportunities. Tap ← or → for a small adjustment, or hold to steer across the road. A and D and the on-screen arrows work too. Nearby riders make room where possible. Release to hold your line, or press F to resume automatic positioning.
 - C changes the camera. T cycles through 1× to 16× simulation speed. P pauses and resumes.
 - Open ride settings to change your weight or the wind, see how much power goes into gravity, rolling resistance and air drag, or restart the climb.
 

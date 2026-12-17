@@ -75,3 +75,62 @@ test('complete climbs finish in order with clear wheels and finite speed', () =>
     fast = ride(300);
   assert.ok(slow.me.time > fast.me.time && slow.rank > fast.rank);
 });
+
+test('a tap on either side moves off the starting line, even with a neighbouring wheel', () => {
+  for (const dir of [-1, 1]) {
+    const race = new Race();
+    assert.equal(race.free(race.me, dir), false);
+    race.steer(dir);
+    race.steer(0);
+    for (let i = 0; i < 60; i++) race.step(1 / 60);
+    assert.equal(race.auto, false);
+    assert.ok(Math.abs(race.me.x - dir * 0.46) < 0.02);
+    const heldLine = race.me.x;
+    for (let i = 0; i < 240; i++) race.step(1 / 60);
+    assert.ok(Math.abs(race.me.x - heldLine) < 0.01);
+  }
+});
+
+test('manual steering reverses mid-move and auto line can take over again', () => {
+  const race = new Race();
+  race.steer(-1);
+  for (let i = 0; i < 10; i++) race.step(1 / 60);
+  const x = race.me.x;
+  assert.ok(x < -0.1);
+  race.steer(1);
+  for (let i = 0; i < 12; i++) race.step(1 / 60);
+  assert.ok(race.me.x > x);
+  race.auto = true;
+  assert.equal(race.direction, 0);
+  for (let i = 0; i < 120; i++) race.step(1 / 60);
+  assert.ok(Math.abs(race.me.x) < 0.02);
+});
+
+test('held steering moves through traffic at all time scales without intersecting bikes', () => {
+  for (const rate of [1, 2, 4, 8, 16]) {
+    const race = new Race();
+    const check = (frames) => {
+      for (let i = 0; i < frames * rate; i++) {
+        const previous = race.me.x;
+        race.step(1 / 60, rate);
+        assert.ok(Math.abs(race.me.x - previous) <= 1.801 / (60 * rate));
+        for (const a of race.riders) {
+          assert.ok(Math.abs(a.x) <= 3.08);
+          for (const b of race.riders) {
+            if (a.id < b.id && Math.abs(a.x - b.x) < 0.7) assert.ok(Math.abs(a.s - b.s) > 1.9);
+          }
+        }
+      }
+    };
+    race.steer(1);
+    check(180);
+    assert.ok(race.me.x > 2);
+    race.steer(-1);
+    check(360);
+    assert.ok(race.me.x < -2);
+    race.steer(0);
+    const released = race.me.x;
+    check(60);
+    assert.ok(Math.abs(race.me.x - released) < 0.2);
+  }
+});

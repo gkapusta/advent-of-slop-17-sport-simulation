@@ -22,6 +22,9 @@ export const grade = (s: number) => (elevation(s + 2) - elevation(s - 2)) / 4;
 export const capacity = 18000;
 export const cp = 285;
 export const laneWidth = 1.09;
+const roadLimit = 3.08;
+const sideGap = 0.74;
+const wheelGap = 1.96;
 const grid = [
   [15.3, 0],
   [12.6, 1],
@@ -45,6 +48,7 @@ export type Rider = {
   s: number;
   v: number;
   x: number;
+  lateralSpeed: number;
   lane: number;
   mass: number;
   threshold: number;
@@ -61,6 +65,7 @@ const create = ([s, lane]: readonly [number, number], id: number): Rider => ({
   s,
   lane,
   x: lane * laneWidth,
+  lateralSpeed: 0,
   v: 8.6,
   mass: id === 11 ? 78 : 72 + ((id * 7) % 13),
   threshold: id === 11 ? cp : 251 + ((id * 13) % 43),
@@ -103,7 +108,21 @@ export class Race {
   elapsed = 0;
   target = 250;
   wind = 1.5;
-  auto = true;
+  private automatic = true;
+  private aimX = 0;
+  private held = 0;
+  private pending = 0;
+  direction = 0;
+  get auto() {
+    return this.automatic;
+  }
+  set auto(value: boolean) {
+    if (value === this.automatic) return;
+    this.automatic = value;
+    this.stopSteering();
+    this.me.lane = clamp(Math.round(this.me.x / laneWidth), -2, 2);
+    this.me.nextMove = this.elapsed + 0.45;
+  }
   sprint = false;
   work = 0;
   saved = 0;
@@ -128,16 +147,79 @@ export class Race {
       )
     );
   }
-  steer(dir: number) {
-    const r = this.me;
-    if (!this.free(r, r.lane + dir) || Math.abs(r.x - r.lane * laneWidth) > 0.12) return false;
-    this.auto = false;
-    r.lane += dir;
-    return true;
+  stopSteering() {
+    this.direction = this.pending = this.held = 0;
+    this.aimX = this.me.x;
+    this.me.lateralSpeed = 0;
   }
-  step(dt: number) {
+
+  steer(dir: number) {
+    if (dir === this.direction) return;
+    if (dir) {
+      this.auto = false;
+      // Taps add fine adjustments. A reversal always starts at the bike.
+      const offset = clamp((this.aimX - this.me.x) * dir, 0, 0.55);
+      this.aimX = clamp(this.me.x + dir * (0.46 + offset), -roadLimit, roadLimit);
+      this.held = 0;
+      this.pending = 1.2;
+    } else if (this.held > 0.18) {
+      // A long press ends where the player released, even in a tight pack.
+      this.aimX = clamp(this.me.x + this.me.lateralSpeed * 0.07, -roadLimit, roadLimit);
+      this.pending = 0.24;
+    }
+    this.direction = dir;
+  }
+
+  private positionRiders(dt: number, rate: number) {
+    const me = this.me;
+    // Keep fine control at 2×–16×. Physical clearance still uses every simulation step.
+    const inputDt = dt / rate;
+    if (this.direction) {
+      this.held += inputDt;
+      if (this.held > 0.18) this.aimX = clamp(me.x + this.direction * 0.48, -roadLimit, roadLimit);
+    } else if (!this.auto) {
+      this.pending = Math.max(0, this.pending - inputDt);
+      if (!this.pending) this.aimX = me.x;
+    }
+
+    // Evaluate sideways movement before advancing any wheels, so every pair
+    // uses the same longitudinal positions even at sprint speeds.
+    for (const r of this.riders) {
+      const manual = r === me && !this.auto;
+      let target = manual ? this.aimX : r.lane * laneWidth;
+      if (r !== me && !this.auto && Math.abs(r.s - me.s) < 2.4) {
+        const side = Math.sign(r.x - me.x);
+        const toward = clamp((this.aimX - me.x) * side, 0, 0.28);
+        // Riders on the requested side can shift off their usual line to make space.
+        if (side && (Math.abs(r.s - me.s) < wheelGap || toward > 0))
+          target = me.x + side * Math.max(side * (target - me.x), sideGap + toward);
+      }
+      const limit = Math.min(manual ? 1.8 : 1.15, r.v * 0.38);
+      const time = manual ? inputDt : dt;
+      const desired = clamp((target - r.x) * 6, -limit, limit);
+      const current = clamp(r.lateralSpeed * (manual ? rate : 1), -limit, limit);
+      const speed = mix(current, desired, 1 - Math.exp(-time * 14));
+      let move = speed * time;
+      for (const o of this.riders) {
+        if (o === r || move * (o.x - r.x) <= 0) continue;
+        const ds = o.s - r.s;
+        const closing = Math.max(0, Math.sign(ds) * (r.v - o.v));
+        if (Math.abs(ds) < wheelGap + 0.35 * closing) {
+          const room = Math.max(0, Math.abs(o.x - r.x) - sideGap);
+          move = clamp(move, -room, room);
+        }
+      }
+      const next = clamp(r.x + move, -roadLimit, roadLimit);
+      r.lateralSpeed = (next - r.x) / dt;
+      r.x = next;
+      if (manual) r.lane = Math.round(r.x / laneWidth);
+    }
+  }
+
+  step(dt: number, rate = 1) {
     if (this.me.time) return;
     this.elapsed += dt;
+    this.positionRiders(dt, rate);
     const order = [...this.riders].sort((a, b) => b.s - a.s);
     for (const r of order) {
       const player = r === this.me;
@@ -174,7 +256,7 @@ export class Race {
         }
         r.lane = lane;
       }
-      r.x += clamp(r.lane * laneWidth - r.x, -dt * 1.12, dt * 1.12);
+
       const limit = r.threshold + Math.min(450, r.reserve / dt);
       r.watts = Math.min(limit, ask);
       const extra = r.watts - r.threshold;
@@ -186,14 +268,30 @@ export class Race {
         this.saved += Math.max(0, (f.drag / (1 - r.draft)) * r.draft * r.v * dt);
       }
       let v = Math.max(0, r.v + f.accel * dt);
+      // If two riders need the same space, the trailing rider eases off
+      // progressively to open a gap. Never teleport a bike through its neighbour.
+      if (!this.auto && Math.abs(this.aimX - this.me.x) > 0.05) {
+        const me = this.me;
+        for (const o of player ? order : [me]) {
+          if (r === o || o.s < r.s || o.s - r.s >= 2.2) continue;
+          const dx = player ? o.x - r.x : r.x - o.x;
+          if (dx * (this.aimX - me.x) <= 0 || Math.abs(dx) > sideGap + 0.19) continue;
+          if (v > o.v - 0.75) {
+            v = Math.max(0, v - 1.55 * dt);
+            break;
+          }
+        }
+      }
       // Maintain wheel clearance when moving into a slower line.
-      const front = order.findLast((o) => o !== r && o.s > r.s && Math.abs(o.x - r.x) < 0.78);
+      const front = order.findLast((o) => o !== r && o.s > r.s && Math.abs(o.x - r.x) < sideGap - 0.001);
       if (front) {
         const space = front.s - r.s - 2 - front.v * dt;
         v = Math.min(v, Math.max(0, front.v + space * 1.35), Math.max(0, (front.s - r.s - 1.94) / dt));
       }
       const ds = v * dt;
-      r.s += ds / Math.hypot(1, g);
+      // Steering spends part of the wheel travel moving across the road.
+      const forward = Math.sqrt(Math.max(0, v * v - r.lateralSpeed * r.lateralSpeed));
+      r.s += (forward * dt) / Math.hypot(1, g);
       r.v = v;
       r.wheel = (r.wheel + ds / 0.34) % tau;
       const rpm = r.watts > 0 ? Math.min(v * 22, clamp(72 + r.watts * 0.06, 65, 112)) : 0;

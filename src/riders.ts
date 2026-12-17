@@ -149,6 +149,8 @@ export function cyclists(scene: T.Scene) {
     // Balance the turn about the tyre contact patch (tan lean = v² / rg).
     const curvature = (bearing(r.s + 1) - bearing(r.s - 1)) / 2;
     base.multiply(local.makeRotationZ(swaying * 0.67 - Math.atan((r.v * r.v * curvature) / 9.80665)));
+    // Point the front wheel into the change of line.
+    base.multiply(local.makeRotationY(-Math.atan2(r.lateralSpeed, Math.max(r.v, 2))));
     const paint = id === 11 ? '#ffc907' : id % 2 ? kit : '#29303b';
     for (const p of [rear, front]) {
       shape(tire, rubber, 0, p.y, p.z, 1, 1, 1, 0, Math.PI / 2);
