@@ -34,13 +34,21 @@
         <button id="rate" title="Simulation speed (T)" aria-label="Change simulation speed">1×</button>
         <button id="camera" data-icon="camera" title="Change camera (C)" aria-label="Change camera"></button>
         <button id="settings" data-icon="tune" title="Ride settings" aria-label="Ride settings"></button>
-        <button id="help" data-icon="help" title="How to ride" aria-label="How to ride"></button>
+        <button id="help" data-icon="help" title="How to ride (?)" aria-haspopup="dialog">Controls</button>
         <button id="pause" data-icon="pause" title="Pause (P)" aria-label="Pause" hidden></button>
       </nav>
       <aside id="pack">
         <div><small data-icon="group">Position</small><strong id="rank">12</strong><em id="field"> / 16</em></div>
         <div><small data-icon="wind">Draft</small><strong id="draft"></strong><em>%</em></div>
       </aside>
+      <div id="player" hidden><b>You</b> #17</div>
+      <div id="firstPerson" hidden>You · #17 <span>Handlebar view</span></div>
+      <div id="shortcuts" aria-label="Riding shortcuts">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Power</span>
+        <span><kbd>←</kbd><kbd>→</kbd> Steer</span>
+        <span><kbd>Space</kbd> Hold to sprint</span>
+        <span><kbd>P</kbd> Pause</span>
+      </div>
       <div id="toast" role="status"></div>
       <div id="steer" hidden>
         <button id="left" data-icon="left" title="Move left (A)" aria-label="Move left"></button>

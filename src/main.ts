@@ -130,7 +130,8 @@ function steer(dir: number) {
 }
 function camera() {
   view = (view + 1) % 3;
-  toast(cameras[view]!);
+  if (view === 1) el('toast').classList.remove('show');
+  else toast(cameras[view]!);
   dirty = true;
 }
 function changeRate() {
@@ -144,14 +145,32 @@ function show(title: string, html: string, eyebrow = 'Cap de Formentor') {
   dialog.showModal();
 }
 function help() {
+  const commands = [
+    ['Start or resume', 'Space', 'Start ride or Resume ride'],
+    ['Adjust power', '↑ ↓', 'Slider or + / −'],
+    ['Steer', '← →', 'Left and right arrows'],
+    ['Sprint', 'Space', 'Hold the sprint button'],
+    ['Auto positioning', 'F', 'Auto line or Manual'],
+    ['Pause', 'P', 'Pause button'],
+    ['Change camera', 'C', 'Camera button'],
+    ['Simulation speed', 'T', 'Speed button (1× to 16×)'],
+  ] as const;
+  const rows = commands
+    .map(
+      ([action, keys, touch]) =>
+        `<div><dt>${action}</dt><dd>${touch}</dd><dd>${action === 'Sprint' ? 'Hold ' : ''}${keys
+          .split(' ')
+          .map((key) => '<kbd>' + key + '</kbd>')
+          .join('')}</dd></div>`,
+    )
+    .join('');
   show(
-    'How to ride',
+    'Ride controls',
     `
- <p>You’re <b>number 17 in yellow</b>. This is a rolling start. Race 15 riders up the first climb on the road to Cap de Formentor.</p>
- <p><b>↑ ↓ or + / −</b> adjust target power. Stay near <b>285 W</b> to sustain your effort. Higher power spends your 18 kJ reserve. Ease off to recover.</p>
- <p><b>Hold Space</b> to sprint at up to 680 W. When the reserve runs out, power drops to 285 W.</p>
- <p><b>Draft</b> shows the estimated reduction in air drag. Auto line finds a wheel and tries to pass slower riders. Use <b>← →</b> to take control and <b>F</b> to toggle automatic positioning.</p>
- <p><b>P</b> pauses or resumes. <b>C</b> changes camera. <b>T</b> changes simulation speed. A climb takes around 11 minutes at 1×.</p>
+ <p class="identity"><b>You · #17</b> Look for the yellow jersey and helmet.</p>
+ <dl class="commands">${rows}</dl>
+ <p><b>Draft</b> shows how much air drag you save behind other riders. Steer into an open gap to take control. Tap <b>Manual</b> to let Auto line find a wheel again.</p>
+ <p>Riding above <b>285 W</b> drains your reserve. Sprint at up to <b>680 W</b> to attack, then ease below 285 W to recover.</p>
  <footer>Elevation adapted from <a href="https://www.doctorbicycles.com/p/port-de-pollenca-coll-de-la-creueta-bay-views/" target="_blank" rel="noopener">Doctor Bicycles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Scenery and bends are illustrative.</footer>
  <button class="primary" id="ok">Got it</button>`,
   );
@@ -266,6 +285,7 @@ window.onkeydown = (e) => {
     else sprint(true);
   }
   if (key === 'p' || (key === 'escape' && running)) play(!running);
+  if (key === '?' || key === 'h') help();
   if (key === 'c') camera();
   if (key === 't') changeRate();
   if (key === 'f') race.auto = !race.auto;
@@ -302,7 +322,14 @@ function start() {
     }
     if (dirty) {
       update();
-      w.draw(race, view);
+      const helmet = w.draw(race, view);
+      const marker = el('player');
+      marker.hidden = !helmet;
+      el('firstPerson').hidden = !!helmet;
+      if (helmet) {
+        marker.style.left = (helmet.x + 1) * 50 + '%';
+        marker.style.top = (1 - helmet.y) * 50 + '%';
+      }
       dirty = false;
     }
     requestAnimationFrame(frame);

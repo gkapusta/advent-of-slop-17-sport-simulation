@@ -93,6 +93,7 @@ export function cyclists(scene: T.Scene) {
     m.matrixAutoUpdate = false;
     scene.add(m);
   }
+  const helmetTop = new V();
   let base = new T.Matrix4();
   const put = (g: T.BufferGeometry, col: string) => {
     const m = batch.get(g)!;
@@ -126,7 +127,7 @@ export function cyclists(scene: T.Scene) {
   }
   const link = (a: Vec, b: Vec, r: number, col: string) => rod(a, b, r, col);
   const ball = (p: Vec, r: number, col: string) => shape(sphere, col, p.x, p.y, p.z, r, r, r);
-  function rider(r: Rider, close: boolean) {
+  function rider(r: Rider, close: boolean, player: boolean) {
     const { id, crank, wheel } = r;
     const kit = kits[id]!,
       flesh = skin[id % skin.length]!,
@@ -256,6 +257,7 @@ export function cyclists(scene: T.Scene) {
     shape(sphere, '#432d28', swaying, 1.478, -0.401, 0.109, 0.097, 0.119, 0.1);
     shape(sphere, dark, swaying, 1.458, -0.47, 0.112, 0.036, 0.101, 0.18);
     const helmet = id === 11 ? kit : id % 3 === 1 ? white : kit;
+    if (player) helmetTop.set(swaying, 1.64, -0.416).applyMatrix4(base);
     shape(cap, helmet, swaying, 1.513, -0.416, 0.139, 0.113, 0.189, 0.25);
     for (let k = -2; k <= 2; k++) {
       const h = Math.sqrt(1 - (k * 0.326) ** 2);
@@ -269,11 +271,12 @@ export function cyclists(scene: T.Scene) {
       const obscures = view === 0 && z < -1.65 && Math.abs(r.x - race.me.x) < 0.72;
       const show = !obscures && z < (view === 2 ? 130 : 100) && z > (view === 2 ? -24 : view === 1 ? 0.4 : -2.45);
       badges[r.id]!.visible = shadows[r.id]!.visible = show;
-      if (show) rider(r, Math.abs(z) < 18);
+      if (show) rider(r, Math.abs(z) < 18, r === race.me);
     }
     for (const m of batch.values()) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
+    return view === 1 ? null : helmetTop;
   };
 }

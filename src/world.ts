@@ -37,7 +37,7 @@ export function world() {
   function draw(race: Race, view: number) {
     const { s, x } = race.me;
     terrain(s);
-    pack(race, view);
+    const helmetTop = pack(race, view);
     const portrait = camera.aspect < 0.91;
     const short = clamp((870 - innerHeight) / 265, 0, 1);
     const away = view === 2 ? 10 : view === 1 ? -0.36 : portrait ? 5.55 : 5.22 + short * 0.44;
@@ -61,6 +61,8 @@ export function world() {
     sun.target.position.copy(point(s + 8));
     sun.position.copy(sun.target.position).add(new V(-32, 41, -16));
     renderer.render(scene, camera);
+    // Project the animated helmet after the camera matrices have been updated.
+    return helmetTop?.project(camera);
   }
   return { draw, size };
 }
