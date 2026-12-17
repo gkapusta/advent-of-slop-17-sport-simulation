@@ -1,32 +1,30 @@
-# My Advent of AI Slop entry
+# Cap de Formentor
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+[Ride the climb](https://gkapusta.github.io/advent-of-slop-17-sport-simulation/) · Day 17 of [Advent of AI Slop](https://advent-of-slop.quesma.com), Sport simulation.
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+You’re number 17 in yellow. Race 15 other riders up the first climb on Mallorca’s road to Cap de Formentor, from Port de Pollença to Coll de la Creueta. The group starts rolling at 31 km/h. The route gains about 195 m in 3.28 km.
 
-## Publishing
+## How to ride
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+- Use the power slider or ↑ and ↓ to set watts. Hold Space or the sprint button for up to 680 W.
+- Follow another wheel to reduce air resistance. Auto line looks for shelter and passing opportunities. Steer with ← and → or tap the arrows. F toggles automatic positioning.
+- C changes the camera. T cycles through 1× to 16× simulation speed. P pauses and resumes.
+- Open ride settings to change your weight or the wind, see how much power goes into gravity, rolling resistance and air drag, or restart the climb.
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+## How it was made
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
+GPT-6 in Codex built the TypeScript and Three.js app and used Chrome for desktop and touch testing. The session did not expose a reliable token count. All models and scenery are generated in code.
 
-## More
+The simulation integrates each rider’s motion 60 times a second. Power at the cranks passes through a 97.5% efficient drivetrain. Gravity, rolling resistance (0.004), signed relative air speed, drag area (0.31 m²), air density (1.2 kg/m³) and wheel inertia determine acceleration. Automatic braking maintains space between wheels. The draft percentage measures the estimated reduction in aerodynamic drag. The wake model uses longitudinal gap and lateral offset, with a 72% cap. Efforts over 285 W spend an 18 kJ reserve that recovers gradually below that threshold.
 
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
+The GPX elevation profile was smoothed and sampled every 20 horizontal metres. The bends, scenery, tactics and recovery model are approximations. The wind follows the road axis. The course ends at the pass, before the descent toward the lighthouse.
 
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+## Sources
 
-```sh
-pnpm install
-pnpm dev      # http://localhost:5173/
-pnpm build
-```
+- [Doctor Bicycles climb and GPX](https://www.doctorbicycles.com/p/port-de-pollenca-coll-de-la-creueta-bay-views/) by Martin Kimla. The track credits [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [derived elevation data](./src/profile.ts) is available under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+- Reference models for [road cycling power](https://pubmed.ncbi.nlm.nih.gov/28121252/), [aerodynamic drag in pelotons](https://www.sciencedirect.com/science/article/pii/S0167610518303751), and [work capacity above critical power](https://pubmed.ncbi.nlm.nih.gov/22382171/).
+- [Three.js](https://threejs.org/), [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) and [Inter](https://fontsource.org/fonts/inter).
+
+## Development
+
+Use Node 26 and pnpm. Run `pnpm install`, then `pnpm dev`. Run `pnpm test` for physics and race checks and `pnpm build` for typechecking and a production build. Pushing to main publishes to GitHub Pages.

@@ -2,12 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My Advent of AI Slop entry</title>
-    <meta name="description" content="Made for Advent of AI Slop, December 2026." />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#111c29" />
+    <link rel="icon" href="./summit.svg" />
+    <title>Cap de Formentor · Peloton simulator</title>
+    <meta
+      name="description"
+      content="Ride Mallorca’s Coll de la Creueta with a 16-rider peloton. Find a wheel, pace your climb and sprint to the summit."
+    />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="My Advent of AI Slop entry" />
-    <meta property="og:description" content="Made for Advent of AI Slop, December 2026." />
+    <meta property="og:title" content="Cap de Formentor · Peloton simulator" />
+    <meta
+      property="og:description"
+      content="Race a 3.28 km climb in Mallorca with real elevation data, drafting and power-based cycling physics."
+    />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -15,8 +23,93 @@
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
-    <!-- day: the day of December this was made for, 1 to 24. name: the title of that day. -->
     <advent-badge day="17" name="Sport simulation"></advent-badge>
-    <main id="app"></main>
+    <main id="app">
+      <header>
+        <div class="location"><span class="flag"></span> Mallorca, Spain <i></i> Ma-2210</div>
+        <h1>Cap de Formentor</h1>
+        <div class="route">Port de Pollença <b>→</b> Coll de la Creueta</div>
+      </header>
+      <nav>
+        <button id="rate" title="Simulation speed (T)" aria-label="Change simulation speed">1×</button>
+        <button id="camera" data-icon="camera" title="Change camera (C)" aria-label="Change camera"></button>
+        <button id="settings" data-icon="tune" title="Ride settings" aria-label="Ride settings"></button>
+        <button id="help" data-icon="help" title="How to ride" aria-label="How to ride"></button>
+        <button id="pause" data-icon="pause" title="Pause (P)" aria-label="Pause" hidden></button>
+      </nav>
+      <aside id="pack">
+        <div><small data-icon="group">Position</small><strong id="rank">12</strong><em id="field"> / 16</em></div>
+        <div><small data-icon="wind">Draft</small><strong id="draft"></strong><em>%</em></div>
+      </aside>
+      <div id="toast" role="status"></div>
+      <div id="steer" hidden>
+        <button id="left" data-icon="left" title="Move left (A)" aria-label="Move left"></button>
+        <button id="auto" aria-pressed="true" title="Automatic positioning (F)">Auto line</button>
+        <button id="right" data-icon="right" title="Move right (D)" aria-label="Move right"></button>
+      </div>
+      <section id="dash" aria-label="Bike computer">
+        <section id="metrics">
+          <div class="metric">
+            <small data-icon="speed">Speed</small><strong id="speed">31.0</strong><em>km/h</em>
+          </div>
+          <div class="metric"><small data-icon="bolt">Power</small><strong id="power">250</strong><em>W</em></div>
+          <div class="metric"><small data-icon="slope">Grade</small><strong id="grade"></strong><em>%</em></div>
+          <div id="energy">
+            <small>Reserve</small>
+            <div class="track"><div id="reserve"></div></div>
+            <b id="percent">100%</b>
+          </div>
+        </section>
+        <section id="profile">
+          <div class="readout">
+            <span><strong id="dist">0.00</strong> / 3.28 km</span><span id="time" data-icon="clock">00:00</span>
+          </div>
+          <svg id="elevation" viewBox="0 0 400 74" preserveAspectRatio="none" aria-label="Climb elevation profile">
+            <defs>
+              <linearGradient id="fill" x2="0" y2="1">
+                <stop stop-color="#e6ff5e" stop-opacity=".42" />
+                <stop offset="1" stop-color="#e6ff5e" stop-opacity=".04" />
+              </linearGradient>
+            </defs>
+            <path d="M0 22H400M0 46H400M0 70H400" stroke="#fff" stroke-opacity=".16" stroke-dasharray="3 4" />
+            <path id="area" fill="url(#fill)" />
+            <path
+              id="line"
+              fill="none"
+              stroke="#e1ff52"
+              stroke-width="2.25"
+              stroke-linejoin="round"
+              vector-effect="non-scaling-stroke"
+            />
+          </svg>
+          <div id="riderDot"></div>
+          <div id="flag" data-icon="flag"></div>
+          <div class="caption"><span id="altitude">11 m</span><span>206 m</span></div>
+        </section>
+        <section id="control">
+          <div class="target">
+            <button id="minus" data-icon="minus" aria-label="Decrease power"></button
+            ><label for="watts">Target <b id="target">250 W</b></label
+            ><button id="plus" data-icon="plus" aria-label="Increase power"></button>
+          </div>
+          <input
+            id="watts"
+            type="range"
+            min="0"
+            max="500"
+            step="5"
+            value="250"
+            aria-label="Target power in watts"
+          />
+          <button id="go" class="primary" data-icon="play">Start ride</button>
+          <button id="sprint" class="primary" data-icon="bolt" hidden>Hold to sprint <kbd>Space</kbd></button>
+        </section>
+      </section>
+      <dialog id="dialog">
+        <button id="close" aria-label="Close" data-icon="close"></button>
+        <div id="content"></div>
+      </dialog>
+      <div id="loading"><img src="./summit.svg" alt="" /> Preparing the climb…</div>
+    </main>
   </body>
 </html>

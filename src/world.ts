@@ -1,0 +1,66 @@
+import * as T from 'three';
+import { point, V } from './geometry';
+import { grade, clamp, type Race } from './race';
+import { landscape } from './land';
+import { bay } from './sky';
+import { cyclists } from './riders';
+
+export function world() {
+  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(49, 1, 0.05, 490);
+  const canvas = renderer.domElement;
+  canvas.id = 'course';
+  document.body.prepend(canvas);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  scene.fog = new T.FogExp2(0xc8dae1, 0.007);
+  const sun = new T.DirectionalLight(0xfff1db, 2.35);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 0.5, far: 105 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.012;
+  sun.shadow.bias = -0.0002;
+  sun.shadow.radius = 0.85;
+  const sky = bay();
+  scene.add(sky, sun, sun.target, new T.HemisphereLight(0xfffcfa, 0xb5b0b5, 1.62));
+  const terrain = landscape(scene),
+    pack = cyclists(scene);
+  function size() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65, 2050 / innerWidth));
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+  }
+  size();
+  function draw(race: Race, view: number) {
+    const { s, x } = race.me;
+    terrain(s);
+    pack(race, view);
+    const portrait = camera.aspect < 0.91;
+    const short = clamp((870 - innerHeight) / 265, 0, 1);
+    const away = view === 2 ? 10 : view === 1 ? -0.36 : portrait ? 5.55 : 5.22 + short * 0.44;
+    const h = view === 2 ? 7.3 : view === 1 ? 1.46 : 1.88;
+    const eye = point(s - away, x, h);
+    const forward = point(s + 2)
+      .sub(point(s - 2))
+      .normalize();
+    if (view !== 2) eye.copy(point(s, x, h)).addScaledVector(forward, -away);
+    camera.position.copy(eye);
+    camera.fov = view === 2 ? 53 : view === 1 ? 65 : portrait ? 56 : 48;
+    camera.updateProjectionMatrix();
+    const angle =
+      grade(s) -
+      (view === 2 ? 0.408 : view === 1 ? 0.108 : portrait ? 0.16 + short * 0.08 : 0.142 + short * 0.055);
+    const aim = eye.clone().add(forward.clone().setY(angle).multiplyScalar(5));
+    if (view === 2) aim.copy(point(s + 6, x * 0.4, 0));
+    camera.lookAt(aim);
+    sky.position.copy(eye);
+    sky.material.uniforms.rise!.value = clamp(eye.y / 135, 0, 1.55);
+    sun.target.position.copy(point(s + 8));
+    sun.position.copy(sun.target.position).add(new V(-32, 41, -16));
+    renderer.render(scene, camera);
+  }
+  return { draw, size };
+}

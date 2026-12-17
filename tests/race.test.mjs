@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Race, capacity, cp, elevation, finish, forces, grade, shelter } from '../src/race.ts';
+
+test('route endpoints and integrated rise agree with the track', () => {
+  assert.equal(finish, 3280);
+  assert.equal(elevation(0), 11.46);
+  assert.equal(elevation(finish), 206.42);
+  let total = 0;
+  for (let s = 0.5; s < finish; s++) total += grade(s);
+  assert.ok(Math.abs(total - 194.96) < 0.05);
+});
+
+test('power balances rolling and aerodynamic losses on the flat', () => {
+  const v = 10,
+    m = 78;
+  const watts = ((0.004 * m * 9.80665 + 0.5 * 1.2 * 0.31 * v * v) * v) / 0.975;
+  const f = forces(m, v, watts, 0, 0, 0);
+  assert.ok(Math.abs(f.accel) < 1e-10);
+  assert.ok(forces(m, v, watts, 0.06, 0, 0).accel < 0);
+  assert.ok(forces(m, v, watts, 0, 3, 0).accel < 0);
+  assert.ok(forces(m, v, watts, 0, 0, 0.4).accel > 0);
+  assert.ok(forces(m, v, 0, -0.08, 0, 0).accel > 0);
+  assert.equal(forces(m, 0, 0, 0, 0, 0).drive, 0);
+});
+
+test('draft decays with distance and lateral offset and leaves gravity unchanged', () => {
+  const wheel = [{ s: 2.1, x: 0 }];
+  const slip = shelter(wheel, 0, 0);
+  assert.ok(slip > 0.4 && slip < 0.5);
+  assert.ok(slip > shelter(wheel, -3, 0));
+  assert.ok(slip > shelter(wheel, 0, 1.1));
+  assert.equal(shelter(wheel, 3, 0), 0);
+  const exposed = forces(78, 9, 260, 0.07, 0, 0),
+    tucked = forces(78, 9, 260, 0.07, 0, slip);
+  assert.equal(exposed.gravity, tucked.gravity);
+  assert.equal(exposed.rolling, tucked.rolling);
+  assert.equal(exposed.drag * (1 - slip), tucked.drag);
+});
+
+test('sprint draws finite work above critical power and easing off restores reserve', () => {
+  const r = new Race();
+  r.sprint = true;
+  for (let i = 0; i < 600; i++) r.step(1 / 60);
+  assert.ok(Math.abs(r.me.reserve - (capacity - (680 - cp) * 10)) < 0.001);
+  for (let i = 0; i < 2400; i++) r.step(1 / 60);
+  assert.equal(r.me.reserve, 0);
+  assert.equal(r.me.watts, cp);
+  r.sprint = false;
+  r.target = 100;
+  for (let i = 0; i < 1200; i++) r.step(1 / 60);
+  assert.ok(r.me.reserve > 0 && r.me.reserve < capacity);
+});
+
+test('complete climbs finish in order with clear wheels and finite speed', () => {
+  function ride(target) {
+    const r = new Race();
+    r.target = target;
+    for (let i = 0; i < 60 * 1000 && !r.me.time; i++) {
+      r.step(1 / 60);
+      if (i % 12 === 0)
+        for (const a of r.riders) {
+          assert.ok(a.v >= 0 && Number.isFinite(a.s));
+          assert.ok(a.reserve >= 0 && a.reserve <= capacity);
+          for (const b of r.riders)
+            if (a !== b && Math.abs(a.x - b.x) < 0.55) assert.ok(Math.abs(a.s - b.s) > 1.8);
+        }
+    }
+    assert.ok(r.me.time > 0 && r.me.s >= finish);
+    assert.ok(r.saved > 0);
+    assert.equal(r.rank, 1 + r.riders.filter((o) => o.time && o.time < r.me.time).length);
+    return r;
+  }
+  const slow = ride(250),
+    fast = ride(300);
+  assert.ok(slow.me.time > fast.me.time && slow.rank > fast.rank);
+});
