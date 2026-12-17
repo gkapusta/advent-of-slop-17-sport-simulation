@@ -40,6 +40,8 @@
       <aside id="pack">
         <div><small data-icon="group">Position</small><strong id="rank">12</strong><em id="field"> / 16</em></div>
         <div><small data-icon="wind">Draft</small><strong id="draft"></strong><em>%</em></div>
+        <div id="cadence"><small data-icon="cadence">Cadence</small><strong id="rpm">86</strong><em>rpm</em></div>
+        <span id="limit" hidden></span>
       </aside>
       <div id="player" hidden><b>You</b> #17</div>
       <div id="firstPerson" hidden>You · #17 <span>Handlebar view</span></div>
@@ -68,7 +70,11 @@
       <section id="dash" aria-label="Bike computer">
         <section id="metrics">
           <div class="metric">
-            <small data-icon="speed">Speed</small><strong id="speed">31.0</strong><em>km/h</em>
+            <small data-icon="speed"
+              >Speed<svg id="pace" viewBox="0 0 16 16" role="img">
+                <path d="M3 8l5-5 5 5" />
+                <path d="M3 14l5-5 5 5" /></svg></small
+            ><strong id="speed">31.0</strong><em>km/h</em>
           </div>
           <div class="metric"><small data-icon="bolt">Power</small><strong id="power">250</strong><em>W</em></div>
           <div class="metric"><small data-icon="slope">Grade</small><strong id="grade"></strong><em>%</em></div>
@@ -106,9 +112,19 @@
         </section>
         <section id="control">
           <div class="target">
-            <button id="minus" data-icon="minus" aria-label="Decrease power"></button
+            <button
+              id="minus"
+              title="Tap or hold to lower power (↓)"
+              data-icon="minus"
+              aria-label="Decrease power"
+            ></button
             ><label for="watts">Target <b id="target">250 W</b></label
-            ><button id="plus" data-icon="plus" aria-label="Increase power"></button>
+            ><button
+              id="plus"
+              title="Tap or hold to raise power (↑)"
+              data-icon="plus"
+              aria-label="Increase power"
+            ></button>
           </div>
           <input
             id="watts"

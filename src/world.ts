@@ -25,6 +25,7 @@ export function world() {
   sun.shadow.radius = 0.85;
   const sky = bay();
   scene.add(sky, sun, sun.target, new T.HemisphereLight(0xfffcfa, 0xb5b0b5, 1.62));
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const terrain = landscape(scene),
     pack = cyclists(scene);
   function size() {
@@ -50,7 +51,8 @@ export function world() {
     if (view !== 2)
       eye.copy(point(s, view === 0 ? x * (portrait ? 0.89 : 0.75) : x, h)).addScaledVector(forward, -away);
     camera.position.copy(eye);
-    camera.fov = view === 2 ? 53 : view === 1 ? 65 : portrait ? 56 : 48;
+    const feel = reducedMotion.matches || view === 2 ? 0 : clamp((race.me.v - 8.6) * 0.8, -3.5, 4);
+    camera.fov = (view === 2 ? 53 : view === 1 ? 65 : portrait ? 56 : 48) + feel;
     camera.updateProjectionMatrix();
     const angle =
       grade(s) -

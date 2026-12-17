@@ -8,8 +8,8 @@ You’re number 17 in yellow. Race 15 other riders up the first climb on Mallorc
 
 The yellow **YOU #17** marker follows your helmet in the chase and aerial cameras. In handlebar view you see the race through the eyes of rider 17. Select **Controls** or press **?** for the keyboard and touch guide. The race pauses while the guide is open.
 
-- Use the power slider or ↑ and ↓ to set watts. Hold Space or the sprint button for up to 680 W.
-- Follow another wheel to reduce air resistance. Auto line looks for shelter and passing opportunities. Tap ← or → for a small adjustment, or hold to steer across the road. A and D and the on-screen arrows work too. Nearby riders make room where possible. Release to hold your line, or press F to resume automatic positioning.
+- Tap +/− or ↑/↓ for a 10 W change, hold to ramp power, or drag the slider. The arrows beside speed show acceleration or slowing. Hold Space or the sprint button for up to 680 W.
+- Follow another wheel to reduce air resistance. Auto line looks for shelter and actively seeks a pass at 325 W or more. “Holding wheel” means the rider ahead limits your speed until there’s room. Tap ← or → for a small adjustment, or hold to steer across the road. A and D and the on-screen arrows work too. Nearby riders make room where possible. Release to hold your line, or press F to resume automatic positioning.
 - C changes the camera. T cycles through 1× to 16× simulation speed. P pauses and resumes.
 - Open ride settings to change your weight or the wind, see how much power goes into gravity, rolling resistance and air drag, or restart the climb.
 
@@ -17,7 +17,7 @@ The yellow **YOU #17** marker follows your helmet in the chase and aerial camera
 
 GPT-6 in Codex built the TypeScript and Three.js app and used Chrome for desktop and touch testing. The session did not expose a reliable token count. All models and scenery are generated in code.
 
-The simulation integrates each rider’s motion 60 times a second. Power at the cranks passes through a 97.5% efficient drivetrain. Gravity, rolling resistance (0.004), signed relative air speed, drag area (0.31 m²), air density (1.2 kg/m³) and wheel inertia determine acceleration. Automatic braking maintains space between wheels. The draft percentage measures the estimated reduction in aerodynamic drag. The wake model uses longitudinal gap and lateral offset, with a 72% cap. Efforts over 285 W spend an 18 kJ reserve that recovers gradually below that threshold.
+The simulation integrates each rider’s motion 60 times a second. Power at the cranks passes through a 97.5% efficient drivetrain. Gravity, rolling resistance (0.004), signed relative air speed, drag area (0.31 m²), air density (1.2 kg/m³) and wheel inertia determine acceleration. Automatic braking maintains space between wheels. The animation estimates cadence in rpm from power and speed, assuming automatic gear changes. The draft percentage measures the estimated reduction in aerodynamic drag. The wake model uses longitudinal gap and lateral offset, with a 72% cap. Efforts over 285 W spend an 18 kJ reserve that recovers gradually below that threshold.
 
 The GPX elevation profile was smoothed and sampled every 20 horizontal metres. The bends, scenery, tactics and recovery model are approximations. The wind follows the road axis. The course ends at the pass, before the descent toward the lighthouse.
 

@@ -1159,3 +1159,94 @@ dialog:has(.commands) h2 {
   background: var(--lime);
   color: var(--ink);
 }
+.target button {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.target button.adjusting {
+  color: var(--ink);
+  background: var(--lime);
+}
+#pace {
+  display: block;
+  width: 15px;
+  height: 15px;
+  margin-left: -3px;
+  stroke-width: 2.8;
+}
+#pace[data-trend='0'],
+#pace[data-trend$='1'] path:first-child {
+  visibility: hidden;
+}
+#pace[data-trend^='-'] {
+  transform: rotate(180deg);
+  color: #ffa575;
+}
+#limit {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  background: var(--glass);
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  color: #ffe082;
+}
+@media (max-width: 820px) {
+  #pack #cadence {
+    min-width: 0;
+  }
+  #cadence em {
+    font-size: 12px;
+  }
+  #pack #cadence svg {
+    display: none;
+  }
+  #limit {
+    left: auto;
+    right: 0;
+    font-size: 10px;
+    padding: 5px 8px;
+  }
+}
+@media (max-width: 520px) {
+  #pack div {
+    padding: 0 8px;
+    min-width: 0;
+  }
+  #pack #cadence {
+    padding: 0 8px;
+  }
+  #pack small {
+    font-size: 8px;
+  }
+  #pack svg {
+    display: none;
+  }
+  #pack #limit {
+    left: 174px;
+    top: calc(100% + 14px);
+    right: auto;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 380px) {
+  #pack #cadence {
+    padding: 0 6px;
+  }
+  #pack #cadence em {
+    font-size: 10px;
+    margin-left: 2px;
+  }
+  #pack #limit {
+    left: 0;
+    top: calc(100% + 49px);
+  }
+}
+
+@media (max-width: 520px) and (max-height: 745px) {
+  #pack #limit {
+    left: 0;
+    top: calc(100% + 6px);
+  }
+}

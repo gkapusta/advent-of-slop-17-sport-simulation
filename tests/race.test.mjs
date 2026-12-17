@@ -134,3 +134,46 @@ test('held steering moves through traffic at all time scales without intersectin
     assert.ok(Math.abs(race.me.x - released) < 0.2);
   }
 });
+
+test('a surge in the bunch opens a passing line without jumping speed or clipping wheels', () => {
+  const steady = new Race();
+  const attack = new Race();
+  for (const race of [steady, attack]) {
+    race.target = 250;
+    for (let i = 0; i < 45 * 60; i++) race.step(1 / 60);
+  }
+  attack.target = 500;
+  for (let i = 0; i < 300; i++) {
+    steady.step(1 / 60);
+    attack.step(1 / 60);
+    if (i === 0) {
+      assert.equal(attack.me.watts, 500);
+      assert.ok(Math.abs(attack.me.v - steady.me.v) < 0.02);
+    }
+    for (const a of attack.riders) {
+      for (const b of attack.riders) {
+        if (a.id < b.id && Math.abs(a.x - b.x) < 0.7) assert.ok(Math.abs(a.s - b.s) > 1.9);
+      }
+    }
+  }
+  assert.ok(attack.me.v > steady.me.v + 1);
+  assert.ok(attack.rank < steady.rank);
+});
+
+test('pedalling responds to power while manual steering and rolling momentum are preserved', () => {
+  const race = new Race();
+  race.auto = false;
+  const start = race.me.v;
+  race.target = 500;
+  for (let i = 0; i < 60; i++) race.step(1 / 60);
+  const peak = race.me.v;
+  assert.ok(peak > start);
+  assert.ok(race.me.cadence > 110 && race.me.effort > 0.9);
+  assert.equal(race.me.x, 0);
+  race.target = 0;
+  for (let i = 0; i < 60; i++) race.step(1 / 60);
+  assert.equal(race.me.cadence, 0);
+  assert.ok(race.me.effort < 0.01);
+  assert.ok(race.me.v > 0 && race.me.v < peak);
+  assert.ok(race.acceleration < 0);
+});

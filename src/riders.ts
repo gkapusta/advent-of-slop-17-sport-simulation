@@ -132,12 +132,15 @@ export function cyclists(scene: T.Scene) {
     const kit = kits[id]!,
       flesh = skin[id % skin.length]!,
       accent = id === 11 ? '#131a24' : id % 3 === 0 ? white : '#192639';
-    const swaying = Math.sin(crank) * 0.019 * clamp(r.watts / 240, 0, 1.8);
+    // Rise off the saddle and shift forward over the cranks on a hard effort.
+    const lift = r.effort * (0.065 + 0.01 * Math.cos(2 * crank));
+    const forward = r.effort * 0.115;
+    const swaying = Math.sin(crank) * (0.019 * clamp(r.watts / 240, 0, 1) + 0.038 * r.effort);
     const pedal = new V(0, 0.29, 0.095),
       rear = new V(0, 0.34, 0.51),
       front = new V(0, 0.34, -0.51),
       seat = new V(0, 0.84, 0.225);
-    const shoulder = new V(swaying, 1.285, -0.253);
+    const shoulder = new V(swaying, 1.285 + lift, -0.253 - forward);
     base = frame(r.s, r.x);
     const shadow = shadows[id]!;
     shadow.matrix
@@ -209,7 +212,7 @@ export function cyclists(scene: T.Scene) {
       const a = crank + (sign > 0 ? 0 : Math.PI);
       const foot = new V(sign * 0.117, 0.29 + 0.17 * Math.cos(a), 0.095 - 0.17 * Math.sin(a));
       const ankle = foot.clone().add(new V(0, 0.092, 0.063));
-      const hip = new V(0.096 * sign + swaying * 0.35, 1.014, 0.209);
+      const hip = new V(0.096 * sign + swaying * 0.35, 1.014 + lift, 0.209 - forward);
       const dy = ankle.y - hip.y,
         dz = ankle.z - hip.z,
         l = Math.hypot(dy, dz);
@@ -232,7 +235,7 @@ export function cyclists(scene: T.Scene) {
       ball(ankle, 0.042, white);
       rod(sock, sock.clone().lerp(ankle, 0.16), 0.049, accent);
       const upper = new V(sign * 0.186 + swaying, shoulder.y - 0.008, shoulder.z);
-      const elbow = new V(sign * 0.257 + swaying * 0.6, 1.001, -0.335);
+      const elbow = new V(sign * 0.257 + swaying * 0.6, 1.001 + lift * 0.5, -0.335 - forward * 0.6);
       const sleeve = upper.clone().lerp(elbow, 0.62);
       rod(upper, sleeve, 0.068, kit);
       ball(upper, 0.07, kit);
@@ -243,6 +246,8 @@ export function cyclists(scene: T.Scene) {
       rod(elbow, grip.clone().lerp(elbow, 0.23), 0.045, flesh, true);
       ball(grip, 0.049, dark);
     }
+    base.multiply(local.makeTranslation(0, lift, -forward));
+    shoulder.set(swaying, 1.285, -0.253);
     shape(sphere, dark, swaying * 0.4, 1.017, 0.19, 0.177, 0.118, 0.165, -0.3);
     shape(sphere, kit, swaying, 1.178, -0.059, 0.203, 0.146, 0.338, 0.49);
     shape(sphere, kit, swaying, 1.27, -0.223, 0.232, 0.135, 0.17, 0.43);

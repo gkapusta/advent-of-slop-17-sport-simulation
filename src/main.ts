@@ -10,6 +10,7 @@ const icons: Record<string, string> = {
   group:
     'M14 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M3 20v-1a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v1M17 5a3.5 3.5 0 0 1 0 6.5m2 3a5 5 0 0 1 3 5',
   wind: 'M2 8h10a3 3 0 1 0-3-3M3 12h16a3 3 0 1 0-3-3M2 16h10a3 3 0 1 1-3 3',
+  cadence: 'M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M3 4h4l5 8 5 8h4M10 12h4',
   speed: 'M3 18a10 10 0 1 1 18 0H3ZM12 14l5-6M6 13h1m1-5 1 1m3-3v1',
   bolt: 'M13.5 2 4 14h7l-1 8 10-13h-7Z',
   slope: 'M2 19h20L18 5Z M4 10l5-4m-4 0h4v4',
@@ -71,12 +72,51 @@ function target(w: number) {
     txt('power', race.me.watts);
   }
 }
+// A tap gives one precise step. Holding ramps in real time, independent of
+// keyboard repeat settings, frame rate and simulated time.
+let powerInput = '',
+  powerStart = 0,
+  powerBase = 0,
+  powerDir = 0;
+function releasePower(source?: string) {
+  if (source && source !== powerInput) return;
+  powerInput = '';
+  el('plus').classList.remove('adjusting');
+  el('minus').classList.remove('adjusting');
+}
+function pressPower(source: string, dir: number) {
+  releasePower();
+  powerInput = source;
+  powerStart = performance.now();
+  powerBase = race.target;
+  powerDir = dir;
+  el(dir > 0 ? 'plus' : 'minus').classList.add('adjusting');
+  target(powerBase + 10 * dir);
+}
+function rampPower(now: number) {
+  const held = Math.max(0, (now - powerStart) / 1000 - 0.18);
+  const delta = 10 + 5 * Math.floor((125 * Math.min(0.65, held) + 250 * Math.max(0, held - 0.65)) / 5);
+  const w = clamp(powerBase + powerDir * delta, 0, 500);
+  if (w !== race.target) target(w);
+}
 function update() {
   const me = race.me,
     s = Math.min(finish, me.s),
     h = elevation(s),
     reserve = (100 * me.reserve) / capacity;
   txt('speed', (me.v * 3.6).toFixed(1));
+  const accel = running ? race.acceleration : 0;
+  const trend = Math.abs(accel) < 0.065 ? 0 : Math.sign(accel) * (Math.abs(accel) > 0.33 ? 2 : 1);
+  const pace = el('pace');
+  if (pace.dataset.trend !== String(trend)) {
+    pace.dataset.trend = String(trend);
+    pace.setAttribute('aria-label', trend > 0 ? 'Accelerating' : trend < 0 ? 'Slowing' : 'Steady speed');
+  }
+  txt('rpm', Math.round(me.cadence));
+  const limited = running && me.reserve < 1 && (race.sprint || race.target > me.threshold);
+  const pacing = running && race.following && (race.sprint || race.target >= me.threshold);
+  el('limit').hidden = !limited && !pacing;
+  txt('limit', limited ? 'Reserve empty' : 'Holding wheel');
   txt('grade', (grade(s) * 100).toFixed(1));
   txt('power', Math.round(me.watts));
   txt('rank', race.rank);
@@ -102,7 +142,9 @@ function play(on: boolean) {
     return;
   }
   clearSteering();
+  releasePower();
   running = on;
+  dirty = true;
   last = performance.now();
   sprint(false);
   el('pause').hidden = el('sprint').hidden = el('steer').hidden = !on;
@@ -160,6 +202,7 @@ function changeRate() {
 }
 function show(title: string, html: string, eyebrow = 'Cap de Formentor') {
   clearSteering();
+  releasePower();
   sprint(false);
   el('content').innerHTML = `<div class="eyebrow">${eyebrow}</div><h2>${title}</h2>` + html;
   dialog.showModal();
@@ -167,7 +210,7 @@ function show(title: string, html: string, eyebrow = 'Cap de Formentor') {
 function help() {
   const commands = [
     ['Start or resume', 'Space', 'Start ride or Resume ride'],
-    ['Adjust power', '↑ ↓', 'Slider or + / −'],
+    ['Adjust power', '↑ ↓', 'Slide or hold + / −'],
     ['Steer', '← →', 'Tap or hold the arrows'],
     ['Sprint', 'Space', 'Hold the sprint button'],
     ['Auto positioning', 'F', 'Auto line or Manual'],
@@ -190,7 +233,8 @@ function help() {
  <p class="identity"><b>You · #17</b> Look for the yellow jersey and helmet.</p>
  <dl class="commands">${rows}</dl>
  <p><b>Draft</b> shows how much air drag you save behind other riders. Tap an arrow for a small move or hold to steer through the pack. Release to hold your line. Press <b>F</b> or tap <b>Manual</b> to follow a wheel again.</p>
- <p>Riding above <b>285 W</b> drains your reserve. Sprint at up to <b>680 W</b> to attack, then ease below 285 W to recover.</p>
+ <p>Tap for <b>10 W</b> or hold to ramp power. Pedal speed is shown in rpm. Arrows by your speed show acceleration or slowing. <b>Holding wheel</b> means a rider ahead limits your pace.</p>
+ <p>Above <b>285 W</b> you spend your reserve. Auto line looks for a pass at <b>325 W</b> or more. Sprint at up to <b>680 W</b>, then ease below 285 W to recover.</p>
  <footer>Elevation adapted from <a href="https://www.doctorbicycles.com/p/port-de-pollenca-coll-de-la-creueta-bay-views/" target="_blank" rel="noopener">Doctor Bicycles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Scenery and bends are illustrative.</footer>
  <button class="primary" id="ok">Got it</button>`,
   );
@@ -298,9 +342,26 @@ for (const [id, dir] of [
   };
 }
 el('auto').onclick = toggleLine;
-slider.oninput = () => target(+slider.value);
-el('plus').onclick = () => target(race.target + 10);
-el('minus').onclick = () => target(race.target - 10);
+slider.oninput = () => {
+  releasePower();
+  target(+slider.value);
+};
+for (const [id, dir] of [
+  ['plus', 1],
+  ['minus', -1],
+] as const) {
+  const button = el(id);
+  button.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    button.setPointerCapture(e.pointerId);
+    pressPower(id, dir);
+  };
+  button.onlostpointercapture = button.onpointerup = button.onpointercancel = () => releasePower(id);
+  button.oncontextmenu = (e) => e.preventDefault();
+  button.onclick = (e) => {
+    if (!e.detail) target(race.target + dir * 10);
+  };
+}
 const dash = el('sprint');
 dash.onpointerdown = (e) => {
   dash.setPointerCapture(e.pointerId);
@@ -312,9 +373,9 @@ window.onkeydown = (e) => {
   if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return;
   const key = e.key.toLowerCase();
   if (key.startsWith('arrow') || key === ' ') e.preventDefault();
-  if (['arrowup', 'w', '+', '='].includes(key)) target(race.target + 10);
-  if (['arrowdown', 's', '-'].includes(key)) target(race.target - 10);
   if (e.repeat) return;
+  if (['arrowup', 'w', '+', '='].includes(key)) pressPower(e.code || key, 1);
+  if (['arrowdown', 's', '-'].includes(key)) pressPower(e.code || key, -1);
   if (key === ' ') {
     if (!running) play(true);
     else sprint(true);
@@ -328,14 +389,17 @@ window.onkeydown = (e) => {
   if (['d', 'arrowright'].includes(key)) steer(key, 1);
 };
 window.onkeyup = (e) => {
+  releasePower(e.code || e.key.toLowerCase());
   if (e.key === ' ') sprint(false);
   steer(e.key.toLowerCase(), 0);
 };
 window.onblur = () => {
+  releasePower();
   sprint(false);
   if (running) play(false);
 };
 document.onvisibilitychange = () => {
+  if (document.hidden) releasePower();
   if (document.hidden && running) play(false);
 };
 function start() {
@@ -347,6 +411,7 @@ function start() {
   function frame(now: number) {
     const dt = clamp((now - last) * 0.001, 0, 0.25);
     last = now;
+    if (powerInput) rampPower(now);
     if (running && !dialog.open) {
       carry += dt * speeds[rate]!;
       while (carry >= 1 / 60 && !race.me.time) {

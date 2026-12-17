@@ -55,6 +55,8 @@ export type Rider = {
   watts: number;
   draft: number;
   crank: number;
+  cadence: number;
+  effort: number;
   wheel: number;
   reserve: number;
   nextMove: number;
@@ -72,6 +74,8 @@ const create = ([s, lane]: readonly [number, number], id: number): Rider => ({
   watts: 250,
   draft: 0,
   crank: id * 2.39,
+  cadence: 86,
+  effort: 0,
   wheel: 0,
   reserve: capacity,
   nextMove: 1 + id * 0.4,
@@ -109,6 +113,9 @@ export class Race {
   target = 250;
   wind = 1.5;
   private automatic = true;
+  private passing = false;
+  acceleration = 0;
+  following = false;
   private aimX = 0;
   private held = 0;
   private pending = 0;
@@ -119,6 +126,7 @@ export class Race {
   set auto(value: boolean) {
     if (value === this.automatic) return;
     this.automatic = value;
+    this.passing = false;
     this.stopSteering();
     this.me.lane = clamp(Math.round(this.me.x / laneWidth), -2, 2);
     this.me.nextMove = this.elapsed + 0.45;
@@ -149,7 +157,7 @@ export class Race {
   }
   stopSteering() {
     this.direction = this.pending = this.held = 0;
-    this.aimX = this.me.x;
+    if (!this.passing) this.aimX = this.me.x;
     this.me.lateralSpeed = 0;
   }
 
@@ -170,10 +178,62 @@ export class Race {
     this.direction = dir;
   }
 
+  // An attack needs an exit from the bunch before the front wheel catches
+  // the bike ahead. Commit to one side so a moving gap doesn't cause weaving.
+  private passOnAttack() {
+    const me = this.me;
+    const power = this.sprint ? 680 : this.target;
+    if (power < me.threshold + 40 || me.reserve <= 0) {
+      if (this.passing) {
+        this.passing = false;
+        me.lane = clamp(Math.round(me.x / laneWidth), -2, 2);
+        me.nextMove = this.elapsed;
+      }
+      return;
+    }
+    if (this.passing && this.elapsed < me.nextMove) return;
+    const ahead = this.riders.filter(
+      (o) =>
+        o !== me &&
+        o.s > me.s &&
+        o.s - me.s < (this.passing ? 2.8 : 5 + 2 * Math.max(0, me.v - o.v)) &&
+        Math.abs(o.x - me.x) < sideGap,
+    );
+    if (!ahead.length) return;
+    // Seek the nearest line that clears the wheel ahead. Account for
+    // riders crowding the approach as well as the final position.
+    let best = Infinity;
+    for (const dir of [-1, 1]) {
+      for (let d = 0.84; d < 6.9; d += 0.54) {
+        const x = clamp(me.x + d * dir, -roadLimit, roadLimit);
+        if (ahead.some((o) => Math.abs(o.x - x) < sideGap + 0.04)) continue;
+        let cost = d * 1.6;
+        for (const o of this.riders) {
+          if (o === me) continue;
+          const ds = o.s - me.s;
+          if (ds < -2 || ds > 9) continue;
+          const clearance = Math.abs(x - o.x);
+          if (clearance < sideGap) cost += (sideGap - clearance) * (ds < 0 ? 1 : Math.max(1, 6 - ds));
+          if ((o.x - me.x) * dir > 0 && Math.abs(o.x - me.x) < Math.abs(x - me.x) && Math.abs(ds) < 2.5)
+            cost += ds > 0 ? 3 : 1;
+        }
+        if (cost < best) {
+          best = cost;
+          this.aimX = x;
+        }
+        if (Math.abs(x) === roadLimit) break;
+      }
+    }
+    if (!Number.isFinite(best)) return;
+    this.passing = true;
+    me.nextMove = this.elapsed + 1.4;
+  }
+
   private positionRiders(dt: number, rate: number) {
     const me = this.me;
     // Keep fine control at 2×–16×. Physical clearance still uses every simulation step.
     const inputDt = dt / rate;
+    if (this.auto) this.passOnAttack();
     if (this.direction) {
       this.held += inputDt;
       if (this.held > 0.18) this.aimX = clamp(me.x + this.direction * 0.48, -roadLimit, roadLimit);
@@ -186,15 +246,20 @@ export class Race {
     // uses the same longitudinal positions even at sprint speeds.
     for (const r of this.riders) {
       const manual = r === me && !this.auto;
-      let target = manual ? this.aimX : r.lane * laneWidth;
-      if (r !== me && !this.auto && Math.abs(r.s - me.s) < 2.4) {
+      const directed = manual || (r === me && this.passing);
+      let target = directed ? this.aimX : r.lane * laneWidth;
+      if (r !== me && this.passing && Math.abs(r.s - me.s) < 5.5) {
+        // Leave elbow room for a passing rider without crossing their line.
+        const side = Math.sign(r.x - this.aimX);
+        if (side && side * (target - this.aimX) < sideGap + 0.24) target = this.aimX + side * (sideGap + 0.24);
+      } else if (r !== me && !this.auto && Math.abs(r.s - me.s) < 2.4) {
         const side = Math.sign(r.x - me.x);
         const toward = clamp((this.aimX - me.x) * side, 0, 0.28);
         // Riders on the requested side can shift off their usual line to make space.
         if (side && (Math.abs(r.s - me.s) < wheelGap || toward > 0))
           target = me.x + side * Math.max(side * (target - me.x), sideGap + toward);
       }
-      const limit = Math.min(manual ? 1.8 : 1.15, r.v * 0.38);
+      const limit = Math.min(directed ? 1.8 : 1.15, r.v * 0.38);
       const time = manual ? inputDt : dt;
       const desired = clamp((target - r.x) * 6, -limit, limit);
       const current = clamp(r.lateralSpeed * (manual ? rate : 1), -limit, limit);
@@ -212,7 +277,7 @@ export class Race {
       const next = clamp(r.x + move, -roadLimit, roadLimit);
       r.lateralSpeed = (next - r.x) / dt;
       r.x = next;
-      if (manual) r.lane = Math.round(r.x / laneWidth);
+      if (directed) r.lane = Math.round(r.x / laneWidth);
     }
   }
 
@@ -237,7 +302,11 @@ export class Race {
       let ask = player ? (this.sprint ? 680 : this.target) : pace + attack + (left < 170 + r.id * 5 ? 180 : 0);
       if (!player && leader && gap < 4.2 && leader.v <= r.v + 0.2 && left > 200)
         ask *= clamp(0.6 + (gap - 2.1) * 0.2, 0.52, 1);
-      if ((!player || this.auto) && this.elapsed > r.nextMove && Math.abs(r.lane * laneWidth - r.x) < 0.05) {
+      if (
+        (!player || (this.auto && !this.passing)) &&
+        this.elapsed > r.nextMove &&
+        Math.abs(r.lane * laneWidth - r.x) < 0.05
+      ) {
         r.nextMove = this.elapsed + 0.7 + (r.id % 7) * 0.12;
         const pass = leader && gap < 3.9 && (r.v > leader.v + 0.12 || ask > leader.watts + 18);
         let best = pass ? -1 : r.draft + 0.075;
@@ -288,14 +357,23 @@ export class Race {
         const space = front.s - r.s - 2 - front.v * dt;
         v = Math.min(v, Math.max(0, front.v + space * 1.35), Math.max(0, (front.s - r.s - 1.94) / dt));
       }
+      if (player) {
+        this.following = !!front && v < r.v + f.accel * dt - 0.001 && front.s - r.s < 3;
+        this.acceleration = mix(this.acceleration, (v - r.v) / dt, 1 - Math.exp(-dt * 8));
+      }
       const ds = v * dt;
       // Steering spends part of the wheel travel moving across the road.
       const forward = Math.sqrt(Math.max(0, v * v - r.lateralSpeed * r.lateralSpeed));
       r.s += (forward * dt) / Math.hypot(1, g);
       r.v = v;
       r.wheel = (r.wheel + ds / 0.34) % tau;
-      const rpm = r.watts > 0 ? Math.min(v * 22, clamp(72 + r.watts * 0.06, 65, 112)) : 0;
-      r.crank = (r.crank + (rpm * dt * tau) / 60) % tau;
+      // Automatic shifting. Cadence changes quickly with effort, while road
+      // speed evolves independently from the force balance above.
+      const rpm = r.watts > 0 ? Math.min(v * 26, clamp(54 + r.watts * 0.128, 55, 120)) : 0;
+      r.cadence = mix(r.cadence, rpm, 1 - Math.exp(-dt * 10));
+      if (r.cadence < 0.5) r.cadence = 0;
+      r.effort = mix(r.effort, clamp((r.watts - r.threshold - 20) / 175, 0, 1), 1 - Math.exp(-dt * 7));
+      r.crank = (r.crank + (r.cadence * dt * tau) / 60) % tau;
       if (r.s >= finish && !r.time) r.time = this.elapsed - (r.s - finish) / Math.max(v, 0.01);
     }
   }
