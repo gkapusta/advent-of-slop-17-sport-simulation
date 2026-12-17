@@ -245,8 +245,10 @@ export function landscape(scene: T.Scene) {
     const idx = Math.floor(s / 64);
     if (prev === idx) return;
     prev = idx;
+    // Retain the road behind the rider so a shoulder check needs no geometry rebuild.
+    const first = idx - 3;
     for (const [k, g] of chunks)
-      if (k < idx - 1 || k > idx + 5) {
+      if (k < first || k > idx + 5) {
         scene.remove(g);
         g.children.forEach((o) => {
           if (o instanceof T.Mesh) {
@@ -259,7 +261,7 @@ export function landscape(scene: T.Scene) {
         });
         chunks.delete(k);
       }
-    for (let k = idx - 1; k <= idx + 5; k++)
+    for (let k = first; k <= idx + 5; k++)
       if (!chunks.has(k)) {
         const tile = segment(k * 64);
         scene.add(tile);

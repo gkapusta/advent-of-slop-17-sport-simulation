@@ -10,6 +10,7 @@ The yellow **YOU #17** marker follows your helmet in the chase and aerial camera
 
 - Tap +/− or ↑/↓ for a 10 W change, hold to ramp power, or drag the slider. The arrows beside speed show acceleration or slowing. Hold Space or the sprint button for up to 680 W.
 - Follow another wheel to reduce air resistance. Auto line looks for shelter and actively seeks a pass at 325 W or more. “Holding wheel” means the rider ahead limits your speed until there’s room. Tap ← or → for a small adjustment, or hold to steer across the road. A and D and the on-screen arrows work too. Nearby riders make room where possible. Release to hold your line, or press F to resume automatic positioning.
+- Hold **B** or the **Look back** button for a glance over your left shoulder. The rear view shows how many riders are behind you and the gap along the road to the closest one. Release to return to your camera.
 - C changes the camera. T cycles through 1× to 16× simulation speed. P pauses and resumes.
 - Open ride settings to change your weight or the wind, see how much power goes into gravity, rolling resistance and air drag, or restart the climb.
 

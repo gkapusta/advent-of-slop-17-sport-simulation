@@ -35,34 +35,44 @@ export function world() {
     camera.updateProjectionMatrix();
   }
   size();
-  function draw(race: Race, view: number) {
+  function draw(race: Race, view: number | 'rear') {
     const { s, x } = race.me;
     terrain(s);
     const helmetTop = pack(race, view);
     const portrait = camera.aspect < 0.91;
-    const short = clamp((870 - innerHeight) / 265, 0, 1);
-    const away = view === 2 ? 10 : view === 1 ? -0.36 : portrait ? 5.55 : 5.22 + short * 0.44;
-    const h = view === 2 ? 7.3 : view === 1 ? 1.46 : 1.88;
-    const eye = point(s - away, x, h);
-    const forward = point(s + 2)
-      .sub(point(s - 2))
-      .normalize();
-    // Let the rider move a little across the frame when changing line.
-    if (view !== 2)
-      eye.copy(point(s, view === 0 ? x * (portrait ? 0.89 : 0.75) : x, h)).addScaledVector(forward, -away);
-    camera.position.copy(eye);
-    const feel = reducedMotion.matches || view === 2 ? 0 : clamp((race.me.v - 8.6) * 0.8, -3.5, 4);
-    camera.fov = (view === 2 ? 53 : view === 1 ? 65 : portrait ? 56 : 48) + feel;
+    if (view === 'rear') {
+      // Look back over the left shoulder, turning slightly in towards the
+      // road centre at the edges. Keep the horizon level through bike lean.
+      const eye = point(s + clamp(1.05 / camera.aspect, 0.92, 2.45), x - 0.16, 1.62);
+      camera.position.copy(eye);
+      camera.fov = portrait ? 91 : 68;
+      camera.lookAt(point(s - 5, x * 0.66 + (portrait ? 0.36 : 0), 0.86));
+    } else {
+      const short = clamp((870 - innerHeight) / 265, 0, 1);
+      const away = view === 2 ? 10 : view === 1 ? -0.36 : portrait ? 5.55 : 5.22 + short * 0.44;
+      const h = view === 2 ? 7.3 : view === 1 ? 1.46 : 1.88;
+      const eye = point(s - away, x, h);
+      const forward = point(s + 2)
+        .sub(point(s - 2))
+        .normalize();
+      // Let the rider move a little across the frame when changing line.
+      if (view !== 2)
+        eye.copy(point(s, view === 0 ? x * (portrait ? 0.89 : 0.75) : x, h)).addScaledVector(forward, -away);
+      camera.position.copy(eye);
+      const feel = reducedMotion.matches || view === 2 ? 0 : clamp((race.me.v - 8.6) * 0.8, -3.5, 4);
+      camera.fov = (view === 2 ? 53 : view === 1 ? 65 : portrait ? 56 : 48) + feel;
+      const angle =
+        grade(s) -
+        (view === 2 ? 0.408 : view === 1 ? 0.108 : portrait ? 0.16 + short * 0.08 : 0.142 + short * 0.055);
+      const aim = eye.clone().add(forward.clone().setY(angle).multiplyScalar(5));
+      if (view === 2) aim.copy(point(s + 6, x * 0.4, 0));
+      camera.lookAt(aim);
+    }
     camera.updateProjectionMatrix();
-    const angle =
-      grade(s) -
-      (view === 2 ? 0.408 : view === 1 ? 0.108 : portrait ? 0.16 + short * 0.08 : 0.142 + short * 0.055);
-    const aim = eye.clone().add(forward.clone().setY(angle).multiplyScalar(5));
-    if (view === 2) aim.copy(point(s + 6, x * 0.4, 0));
-    camera.lookAt(aim);
-    sky.position.copy(eye);
-    sky.material.uniforms.rise!.value = clamp(eye.y / 135, 0, 1.55);
-    sun.target.position.copy(point(s + 8));
+    sky.material.uniforms.rear!.value = view === 'rear';
+    sky.position.copy(camera.position);
+    sky.material.uniforms.rise!.value = clamp(camera.position.y / 135, 0, 1.55);
+    sun.target.position.copy(point(s + (view === 'rear' ? -8 : 8)));
     sun.position.copy(sun.target.position).add(new V(-32, 41, -16));
     renderer.render(scene, camera);
     // Project the animated helmet after the camera matrices have been updated.

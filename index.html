@@ -44,7 +44,7 @@
         <span id="limit" hidden></span>
       </aside>
       <div id="player" hidden><b>You</b> #17</div>
-      <div id="firstPerson" hidden>You · #17 <span>Handlebar view</span></div>
+      <div id="firstPerson" hidden><b id="viewName">You · #17</b> <span id="viewInfo">Handlebar view</span></div>
       <div id="shortcuts" aria-label="Riding shortcuts">
         <span><kbd>↑</kbd><kbd>↓</kbd> Power</span>
         <span><kbd>←</kbd><kbd>→</kbd> Steer</span>
@@ -52,6 +52,16 @@
         <span><kbd>P</kbd> Pause</span>
       </div>
       <div id="toast" role="status"></div>
+      <button
+        id="lookBack"
+        data-icon="back"
+        title="Hold to look back (B)"
+        aria-label="Hold to look back"
+        aria-keyshortcuts="B"
+        aria-pressed="false"
+      >
+        Look back <kbd>B</kbd>
+      </button>
       <div id="steer" hidden>
         <button
           id="left"

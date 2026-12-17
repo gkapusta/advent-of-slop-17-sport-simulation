@@ -16,6 +16,7 @@ const icons: Record<string, string> = {
   slope: 'M2 19h20L18 5Z M4 10l5-4m-4 0h4v4',
   clock: 'M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 9v5l3 2M10 1h4',
   flag: 'M4 22V3m0 1c6-5 9 4 17-1v11c-8 5-11-4-17 1',
+  back: 'M4 19v-8a7 7 0 0 1 14 0v8m-5-5 5 5 5-5',
   left: 'M15 5l-7 7 7 7',
   right: 'M9 5l7 7-7 7',
   plus: 'M4 12h16M12 4v16',
@@ -136,6 +137,19 @@ function sprint(on: boolean) {
   race.sprint = on && running;
   el('sprint').classList.toggle('active', race.sprint);
 }
+const rearButton = el('lookBack');
+const rearInputs = new Set<string>();
+function lookBack(input?: string, held = false) {
+  const wasLooking = rearInputs.size > 0;
+  if (!input) rearInputs.clear();
+  else if (held) rearInputs.add(input);
+  else if (!rearInputs.delete(input)) return;
+  const rear = rearInputs.size > 0;
+  if (rear === wasLooking) return;
+  rearButton.ariaPressed = String(rear);
+  if (rear) el('toast').classList.remove('show');
+  dirty = true;
+}
 function play(on: boolean) {
   if (race.me.time && on) {
     reset();
@@ -143,6 +157,7 @@ function play(on: boolean) {
   }
   clearSteering();
   releasePower();
+  lookBack();
   running = on;
   dirty = true;
   last = performance.now();
@@ -190,6 +205,7 @@ function toggleLine() {
   dirty = true;
 }
 function camera() {
+  if (rearInputs.size) return;
   view = (view + 1) % 3;
   if (view === 1) el('toast').classList.remove('show');
   else toast(cameras[view]!);
@@ -203,6 +219,7 @@ function changeRate() {
 function show(title: string, html: string, eyebrow = 'Cap de Formentor') {
   clearSteering();
   releasePower();
+  lookBack();
   sprint(false);
   el('content').innerHTML = `<div class="eyebrow">${eyebrow}</div><h2>${title}</h2>` + html;
   dialog.showModal();
@@ -216,12 +233,13 @@ function help() {
     ['Auto positioning', 'F', 'Auto line or Manual'],
     ['Pause', 'P', 'Pause button'],
     ['Change camera', 'C', 'Camera button'],
+    ['Look back', 'B', 'Hold Look back'],
     ['Simulation speed', 'T', 'Speed button (1× to 16×)'],
   ] as const;
   const rows = commands
     .map(
       ([action, keys, touch]) =>
-        `<div><dt>${action}</dt><dd>${touch}</dd><dd>${action === 'Sprint' ? 'Hold ' : ''}${keys
+        `<div><dt>${action}</dt><dd>${touch}</dd><dd>${action === 'Sprint' || action === 'Look back' ? 'Hold ' : ''}${keys
           .split(' ')
           .map((key) => '<kbd>' + key + '</kbd>')
           .join('')}</dd></div>`,
@@ -322,6 +340,16 @@ el('go').onclick = () => play(true);
 el('pause').onclick = () => play(false);
 el('rate').onclick = changeRate;
 el('camera').onclick = camera;
+rearButton.onpointerdown = (e) => {
+  if (e.button !== 0) return;
+  rearButton.setPointerCapture(e.pointerId);
+  lookBack('pointer' + e.pointerId, true);
+};
+rearButton.onlostpointercapture =
+  rearButton.onpointerup =
+  rearButton.onpointercancel =
+    (e) => lookBack('pointer' + e.pointerId);
+rearButton.oncontextmenu = (e) => e.preventDefault();
 for (const [id, dir] of [
   ['left', -1],
   ['right', 1],
@@ -382,6 +410,7 @@ window.onkeydown = (e) => {
   }
   if (key === 'p' || (key === 'escape' && running)) play(!running);
   if (key === '?' || key === 'h') help();
+  if (key === 'b' || (key === 'enter' && e.target === rearButton)) lookBack(key, true);
   if (key === 'c') camera();
   if (key === 't') changeRate();
   if (key === 'f') toggleLine();
@@ -389,17 +418,22 @@ window.onkeydown = (e) => {
   if (['d', 'arrowright'].includes(key)) steer(key, 1);
 };
 window.onkeyup = (e) => {
+  lookBack(e.key.toLowerCase());
   releasePower(e.code || e.key.toLowerCase());
   if (e.key === ' ') sprint(false);
   steer(e.key.toLowerCase(), 0);
 };
 window.onblur = () => {
+  lookBack();
   releasePower();
   sprint(false);
   if (running) play(false);
 };
 document.onvisibilitychange = () => {
-  if (document.hidden) releasePower();
+  if (document.hidden) {
+    lookBack();
+    releasePower();
+  }
   if (document.hidden && running) play(false);
 };
 function start() {
@@ -423,10 +457,25 @@ function start() {
     }
     if (dirty) {
       update();
-      const helmet = w.draw(race, view);
+      const rear = rearInputs.size > 0;
+      const helmet = w.draw(race, rear ? 'rear' : view);
       const marker = el('player');
       marker.hidden = !helmet;
       el('firstPerson').hidden = !!helmet;
+      if (rear) {
+        let count = 0,
+          gap = Infinity;
+        for (const other of race.riders) {
+          if (other.s >= race.me.s) continue;
+          count++;
+          gap = Math.min(gap, race.me.s - other.s);
+        }
+        txt('viewName', 'Rear view');
+        txt('viewInfo', count ? `${count} behind · ${gap.toFixed(1)} m gap` : 'No riders behind');
+      } else if (!helmet) {
+        txt('viewName', 'You · #17');
+        txt('viewInfo', 'Handlebar view');
+      }
       if (helmet) {
         marker.style.left = (helmet.x + 1) * 50 + '%';
         marker.style.top = (1 - helmet.y) * 50 + '%';

@@ -271,12 +271,15 @@ export function cyclists(scene: T.Scene) {
       shape(sphere, '#1a2431', swaying + k * 0.045, 1.523, -0.403, 0.012, 0.104 * h, 0.188 * h, 0.25);
     }
   }
-  return (race: Race, view: number) => {
+  return (race: Race, view: number | 'rear') => {
     for (const m of batch.values()) m.count = 0;
     for (const r of race.riders) {
       const z = r.s - race.me.s;
       const obscures = view === 0 && z < -1.65 && Math.abs(r.x - race.me.x) < 0.72;
-      const show = !obscures && z < (view === 2 ? 130 : 100) && z > (view === 2 ? -24 : view === 1 ? 0.4 : -2.45);
+      const show =
+        view === 'rear'
+          ? r !== race.me && z < 3 && z > -160
+          : !obscures && z < (view === 2 ? 130 : 100) && z > (view === 2 ? -24 : view === 1 ? 0.4 : -2.45);
       badges[r.id]!.visible = shadows[r.id]!.visible = show;
       if (show) rider(r, Math.abs(z) < 18, r === race.me);
     }
@@ -284,6 +287,6 @@ export function cyclists(scene: T.Scene) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
-    return view === 1 ? null : helmetTop;
+    return view === 1 || view === 'rear' ? null : helmetTop;
   };
 }

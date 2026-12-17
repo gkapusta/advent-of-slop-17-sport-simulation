@@ -154,6 +154,7 @@ nav {
   gap: 8px;
 }
 nav button,
+#lookBack,
 #pack,
 #steer,
 #dash,
@@ -875,7 +876,7 @@ dialog button.secondary {
 @media (min-width: 821px) and (min-aspect-ratio: 9/10), (max-height: 600px) and (orientation: landscape) {
   #steer {
     left: auto;
-    right: max(var(--pad), 50% - 620px);
+    right: calc(max(var(--pad), 50% - 620px) + var(--rear-width) + 10px);
     transform: none;
   }
 }
@@ -991,6 +992,7 @@ dialog button.secondary {
   font-weight: 650;
 }
 #shortcuts kbd,
+#lookBack kbd,
 .commands kbd {
   display: inline-block;
   min-width: 22px;
@@ -1248,5 +1250,77 @@ dialog:has(.commands) h2 {
   #pack #limit {
     left: 0;
     top: calc(100% + 6px);
+  }
+}
+#app {
+  --rear-width: 144px;
+}
+#lookBack {
+  position: absolute;
+  right: max(var(--pad), 50% - 620px);
+  bottom: calc(var(--dock) + var(--bottom) + 13px);
+  border-radius: 24px;
+  height: 42px;
+  width: var(--rear-width);
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#lookBack:hover {
+  background: #324558;
+}
+#lookBack[aria-pressed='true'] {
+  background: var(--lime);
+  color: var(--ink);
+}
+#lookBack[aria-pressed='true'] kbd {
+  border-color: #101c2940;
+  color: inherit;
+}
+@media (max-width: 960px), (pointer: coarse), (max-height: 520px) {
+  #app {
+    --rear-width: 112px;
+  }
+  #lookBack {
+    bottom: calc(var(--dock) + var(--bottom) + 8px);
+  }
+  #lookBack kbd {
+    display: none;
+  }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  #lookBack {
+    height: 32px;
+    bottom: calc(var(--dock) + 15px);
+  }
+}
+@media (max-width: 380px) {
+  #lookBack {
+    font-size: 11px;
+    width: 103px;
+    height: 37px;
+  }
+}
+
+@media (max-width: 650px) and (orientation: portrait) {
+  #app:has(#lookBack[aria-pressed='true']) header {
+    display: none;
+  }
+  #app:has(#lookBack[aria-pressed='true']) #firstPerson {
+    left: var(--pad);
+    transform: none;
+    top: 50px;
+    bottom: auto;
+    font-size: 11px;
+  }
+}
+#app:has(#lookBack[aria-pressed='true']) #shortcuts {
+  display: none;
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  #firstPerson {
+    font-size: 10px;
   }
 }

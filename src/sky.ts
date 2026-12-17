@@ -26,8 +26,9 @@ export function bay() {
       for (let j = 0; j < 20; j++) {
         const dx = (R() - 0.5) * w;
         c.fillStyle = 'rgba(255,253,237,' + (0.03 + R() * 0.115) + ')';
-        c.beginPath();
-        c.ellipse(
+        // Clouds can straddle the join of the panoramic texture.
+        const cloud = new Path2D();
+        cloud.ellipse(
           x + dx,
           y - R() * (w * 0.16 - Math.abs(dx) * 0.24),
           R() * w * 0.36 + 12,
@@ -36,7 +37,13 @@ export function bay() {
           0,
           Math.PI * 2,
         );
-        c.fill();
+        c.fill(cloud);
+        if (x + dx < 120 || x + dx > 3976) {
+          c.save();
+          c.translate(x + dx < 120 ? 4096 : -4096, 0);
+          c.fill(cloud);
+          c.restore();
+        }
       }
     }
     gradient(900, 1792, ['#5fa9c6', '#057ca7', '#009ab3', '#31bac3', '#157d95']);
@@ -113,14 +120,17 @@ export function bay() {
       c.fillRect(x - size * 0.55, y + size * 0.21, size * 1.5, 2);
     }
   });
+  // Place the longitude seam behind the active view to keep texture
+  // derivatives continuous when looking back across the bay.
+  map.wrapS = T.RepeatWrapping;
   const mat = new T.ShaderMaterial({
-    uniforms: { image: { value: map }, rise: { value: 0 } },
+    uniforms: { image: { value: map }, rise: { value: 0 }, rear: { value: false } },
     side: T.BackSide,
     depthWrite: false,
     vertexShader: `varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D image;uniform float rise;varying vec3 dir;
-  void main(){vec3 v=normalize(dir);float yaw=atan(v.x,-v.z);
-  float y=asin(v.y);float u=0.49+yaw*.208;float t=0.497+y*.46/(1.+rise*smoothstep(-.02,.16,-y));
+    fragmentShader: `uniform sampler2D image;uniform float rise;uniform bool rear;varying vec3 dir;
+  void main(){vec3 v=normalize(dir);float yaw=rear ? atan(-v.x,v.z)+3.14159265 : atan(v.x,-v.z);
+  float y=asin(v.y);float u=0.49+yaw/6.2831853+.049*sin(yaw);float t=0.497+y*.46/(1.+rise*smoothstep(-.02,.16,-y));
   gl_FragColor=texture2D(image,vec2(u,t));
   #include <colorspace_fragment>
   }`,
